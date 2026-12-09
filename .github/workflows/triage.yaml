@@ -75,6 +75,8 @@ jobs:
               'kata-containers',
               'nvidia-tuned',
               'nvidia-setup',
+              'nvke-manage',
+              'nvke-setup',
               'copy-fail',
               'shellscript',
               'bind-mount',

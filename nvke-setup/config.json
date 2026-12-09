@@ -1,0 +1,68 @@
+{
+    "schema_version": "v1",
+    "package_name": "nvke-setup",
+    "package_version": "0.1.0",
+    "expected_config_files": [],
+    "modes": {
+        "config": [
+            {
+                "name": "config",
+                "path": "run.sh",
+                "arguments": ["config"],
+                "returncodes": [0],
+                "on_host": true,
+                "env": {},
+                "idempotence": false,
+                "upgrade_step": false
+            }
+        ],
+        "config-check": [
+            {
+                "name": "config-check",
+                "path": "run.sh",
+                "arguments": ["config-check"],
+                "returncodes": [0],
+                "on_host": true,
+                "env": {},
+                "idempotence": false,
+                "upgrade_step": false
+            }
+        ],
+        "post-interrupt-check": [
+            {
+                "name": "post-interrupt-check",
+                "path": "run.sh",
+                "arguments": ["post-interrupt-check"],
+                "returncodes": [0],
+                "on_host": true,
+                "env": {},
+                "idempotence": false,
+                "upgrade_step": false
+            }
+        ],
+        "uninstall": [
+            {
+                "name": "uninstall",
+                "path": "run.sh",
+                "arguments": ["uninstall"],
+                "returncodes": [0],
+                "on_host": true,
+                "env": {},
+                "idempotence": false,
+                "upgrade_step": false
+            }
+        ],
+        "uninstall-check": [
+            {
+                "name": "uninstall-check",
+                "path": "run.sh",
+                "arguments": ["uninstall-check"],
+                "returncodes": [0],
+                "on_host": true,
+                "env": {},
+                "idempotence": false,
+                "upgrade_step": false
+            }
+        ]
+    }
+}

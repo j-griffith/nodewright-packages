@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic NVKE node status report (installed by the nvke-manage NodeWright package)
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

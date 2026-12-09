@@ -143,6 +143,14 @@
   color: "1d76db"
   description: "Relates to the nvidia-tuning-gke package"
 
+- name: "package/nvke-manage"
+  color: "1d76db"
+  description: "Relates to the nvke-manage package"
+
+- name: "package/nvke-setup"
+  color: "1d76db"
+  description: "Relates to the nvke-setup package"
+
 - name: "package/shellscript"
   color: "1d76db"
   description: "Relates to the shellscript package"

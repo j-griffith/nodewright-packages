@@ -50,6 +50,8 @@ body:
         - nvidia-setup
         - nvidia-tuned
         - nvidia-tuning-gke
+        - nvke-setup
+        - nvke-manage
         - copy-fail
         - New package request
         - General / multiple packages

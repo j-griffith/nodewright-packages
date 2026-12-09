@@ -57,6 +57,16 @@ package/nvidia-tuning-gke:
       - any-glob-to-any-file:
           - 'nvidia-tuning-gke/**'
 
+package/nvke-manage:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'nvke-manage/**'
+
+package/nvke-setup:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'nvke-setup/**'
+
 package/shellscript:
   - changed-files:
       - any-glob-to-any-file:

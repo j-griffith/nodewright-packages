@@ -1,0 +1,136 @@
+{
+    "schema_version": "v1",
+    "package_name": "nvke-manage",
+    "package_version": "0.1.0",
+    "expected_config_files": [],
+    "modes": {
+        "apply": [
+            {
+                "name": "apply",
+                "path": "run.sh",
+                "arguments": [
+                    "apply"
+                ],
+                "returncodes": [
+                    0
+                ],
+                "on_host": true,
+                "env": {},
+                "idempotence": false,
+                "upgrade_step": false
+            }
+        ],
+        "apply-check": [
+            {
+                "name": "apply-check",
+                "path": "run.sh",
+                "arguments": [
+                    "apply-check"
+                ],
+                "returncodes": [
+                    0
+                ],
+                "on_host": true,
+                "env": {},
+                "idempotence": false,
+                "upgrade_step": false
+            }
+        ],
+        "upgrade": [
+            {
+                "name": "upgrade",
+                "path": "run.sh",
+                "arguments": [
+                    "upgrade"
+                ],
+                "returncodes": [
+                    0
+                ],
+                "on_host": true,
+                "env": {},
+                "idempotence": false,
+                "upgrade_step": false
+            }
+        ],
+        "upgrade-check": [
+            {
+                "name": "upgrade-check",
+                "path": "run.sh",
+                "arguments": [
+                    "upgrade-check"
+                ],
+                "returncodes": [
+                    0
+                ],
+                "on_host": true,
+                "env": {},
+                "idempotence": false,
+                "upgrade_step": false
+            }
+        ],
+        "config": [
+            {
+                "name": "config",
+                "path": "run.sh",
+                "arguments": [
+                    "config"
+                ],
+                "returncodes": [
+                    0
+                ],
+                "on_host": true,
+                "env": {},
+                "idempotence": false,
+                "upgrade_step": false
+            }
+        ],
+        "config-check": [
+            {
+                "name": "config-check",
+                "path": "run.sh",
+                "arguments": [
+                    "config-check"
+                ],
+                "returncodes": [
+                    0
+                ],
+                "on_host": true,
+                "env": {},
+                "idempotence": false,
+                "upgrade_step": false
+            }
+        ],
+        "uninstall": [
+            {
+                "name": "uninstall",
+                "path": "run.sh",
+                "arguments": [
+                    "uninstall"
+                ],
+                "returncodes": [
+                    0
+                ],
+                "on_host": true,
+                "env": {},
+                "idempotence": false,
+                "upgrade_step": false
+            }
+        ],
+        "uninstall-check": [
+            {
+                "name": "uninstall-check",
+                "path": "run.sh",
+                "arguments": [
+                    "uninstall-check"
+                ],
+                "returncodes": [
+                    0
+                ],
+                "on_host": true,
+                "env": {},
+                "idempotence": false,
+                "upgrade_step": false
+            }
+        ]
+    }
+}

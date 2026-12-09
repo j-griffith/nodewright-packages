@@ -1,0 +1,7 @@
+[Unit]
+Description=NVKE node status report (installed by the nvke-manage NodeWright package)
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/nvke/node-status.env
+ExecStart=/usr/local/libexec/nvke/nvke-node-status.sh

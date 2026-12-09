@@ -139,6 +139,25 @@ release. GPU Operator and GPU provisioning components are not dependencies.
 
 See the [package guide](kata-containers/README.md) for requirements and deployment.
 
+### 10. NVKE Setup Package (`nvke-setup/`)
+
+Post-join node baseline for NVKE clusters (proof of concept). It replaces the
+NVKE node agent's host configuration RPCs once `kubeadm init` and `join` move
+to a Cluster API provider.
+
+**Capabilities:**
+- apt repository, signing key and pin, plus package installs
+- Kernel modules and network sysctls, live and persisted
+- Repoints `spire-agent` at a SPIRE server and waits for it to come back healthy
+
+### 11. NVKE Manage Package (`nvke-manage/`)
+
+Day-2 management and monitoring for NVKE nodes (proof of concept).
+
+**Capabilities:**
+- Reconfigures the kubelet API server endpoint, restoring the previous config if kubelet fails
+- A systemd timer that publishes certificate expiry, unit state and boot identity as node-exporter textfile metrics
+
 ## Package Structure
 
 Each package follows the standard NodeWright package structure:
@@ -298,6 +317,8 @@ This validation step is crucial as the agent uses JSON schema validation to ensu
 - [NVIDIA Setup Package](./nvidia-setup/README.md) - Node setup (kernel, EFA, chrony, local disks, container toolkit hardening) per service/accelerator
 - [Copy-Fail Package](./copy-fail/README.md) - CVE-2026-31431 modprobe-blacklist mitigation
 - [Bind Mount Package](./bind-mount/README.md) - Persistent, fail-closed bind mounts for existing host storage
+- [NVKE Setup Package](./nvke-setup/README.md) - Post-join NVKE node baseline (apt, modules, sysctl, SPIRE)
+- [NVKE Manage Package](./nvke-manage/README.md) - NVKE day-2 kubelet reconfiguration and node-status metrics
 - [NVIDIA NodeWright Documentation](https://github.com/NVIDIA/skyhook) - Main NodeWright operator documentation
 
 ## Contributing
