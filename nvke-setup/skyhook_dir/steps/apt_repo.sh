@@ -19,9 +19,15 @@
 # Port of the NVKE agent's ConfigureAptRepo / RemoveAptRepo RPCs.
 #
 # Configmap keys:
-#   apt-repo.env             REPO_NAME, KEYRING_NAME, DEB_URI, SUITE,
-#                            COMPONENTS (default "main"), REPO_PRIORITY (0 = no pin),
-#                            SOURCES_LIST_BASENAME (default <KEYRING_NAME>.list)
+#   apt-repo.env             REPO_NAME, DEB_URI, SUITE,
+#                            KEYRING_NAME (file under /etc/apt/keyrings; a bare
+#                            name gets .gpg and a dearmored key, a name ending
+#                            in .asc keeps the armored key as-is),
+#                            COMPONENTS (default "main"; ignored for a flat repo,
+#                            i.e. a SUITE ending in "/" such as "./"),
+#                            REPO_PRIORITY (0 = no pin),
+#                            SOURCES_LIST_BASENAME (default <KEYRING_NAME
+#                            without extension>.list)
 #   apt-repo-signing-key.asc ASCII-armored or binary public signing key
 
 set -euo pipefail
@@ -41,28 +47,38 @@ load_config() {
     DEB_URI="$(read_kv "${env_file}" DEB_URI)"
     SUITE="$(read_kv "${env_file}" SUITE)"
     COMPONENTS="$(read_kv "${env_file}" COMPONENTS)"
-    COMPONENTS="${COMPONENTS:-main}"
+    if [[ "${SUITE}" == */ ]]; then
+        COMPONENTS=""
+    else
+        COMPONENTS="${COMPONENTS:-main}"
+    fi
     REPO_PRIORITY="$(read_kv "${env_file}" REPO_PRIORITY)"
     REPO_PRIORITY="${REPO_PRIORITY:-0}"
     SOURCES_LIST_BASENAME="$(read_kv "${env_file}" SOURCES_LIST_BASENAME)"
-    SOURCES_LIST_BASENAME="${SOURCES_LIST_BASENAME:-${KEYRING_NAME}.list}"
+    [[ "${KEYRING_NAME}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] \
+        || die "${ENV_KEY}: KEYRING_NAME must be a basename"
+    case "${KEYRING_NAME}" in
+        *.asc | *.gpg) KEYRING_FILE="${KEYRING_NAME}" ;;
+        *) KEYRING_FILE="${KEYRING_NAME}.gpg" ;;
+    esac
+    KEYRING_BASE="${KEYRING_FILE%.*}"
+    SOURCES_LIST_BASENAME="${SOURCES_LIST_BASENAME:-${KEYRING_BASE}.list}"
 
-    [[ "${KEYRING_NAME}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && "${KEYRING_NAME}" != *.gpg ]] \
-        || die "${ENV_KEY}: KEYRING_NAME must be a bare basename without .gpg"
     [[ -n "${REPO_NAME}" ]] || die "${ENV_KEY}: REPO_NAME is required"
     [[ "${DEB_URI}" =~ ^https?://[^[:space:]]+$ ]] || die "${ENV_KEY}: DEB_URI must be an http(s) URL"
     [[ "${SUITE}" =~ ^[A-Za-z0-9._/-]+$ ]] || die "${ENV_KEY}: SUITE is required and must be a single token"
-    [[ "${COMPONENTS}" =~ ^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$ ]] || die "${ENV_KEY}: COMPONENTS must be space-separated tokens"
+    [[ -z "${COMPONENTS}" || "${COMPONENTS}" =~ ^[A-Za-z0-9._-]+( [A-Za-z0-9._-]+)*$ ]] \
+        || die "${ENV_KEY}: COMPONENTS must be space-separated tokens"
     [[ "${REPO_PRIORITY}" =~ ^-?[0-9]+$ ]] || die "${ENV_KEY}: REPO_PRIORITY must be an integer"
     [[ "${SOURCES_LIST_BASENAME}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*\.list$ ]] \
         || die "${ENV_KEY}: SOURCES_LIST_BASENAME must be a basename ending in .list"
     has_configmap "${KEY_KEY}" || die "${KEY_KEY} is required with ${ENV_KEY}"
 
-    KEY_PATH="/etc/apt/keyrings/${KEYRING_NAME}.gpg"
+    KEY_PATH="/etc/apt/keyrings/${KEYRING_FILE}"
     LIST_PATH="/etc/apt/sources.list.d/${SOURCES_LIST_BASENAME}"
-    PREF_PATH="/etc/apt/preferences.d/nvke-${KEYRING_NAME}.pref"
+    PREF_PATH="/etc/apt/preferences.d/nvke-${KEYRING_BASE}.pref"
     LIST_CONTENT="# Written by nvke-setup
-deb [signed-by=${KEY_PATH}] ${DEB_URI} ${SUITE} ${COMPONENTS}"
+deb [signed-by=${KEY_PATH}] ${DEB_URI} ${SUITE}${COMPONENTS:+ ${COMPONENTS}}"
     PREF_CONTENT="Package: *
 Pin: release o=${REPO_NAME}
 Pin-Priority: ${REPO_PRIORITY}"
@@ -73,7 +89,11 @@ install_key() {
     src="$(configmap_path "${KEY_KEY}")"
     mkdir -p /etc/apt/keyrings
     tmp="$(mktemp "${KEY_PATH}.XXXXXX")"
-    if grep -q "BEGIN PGP" "${src}"; then
+    if [[ "${KEY_PATH}" == *.asc ]]; then
+        grep -q "BEGIN PGP PUBLIC KEY BLOCK" "${src}" \
+            || die "${KEY_KEY} must be ASCII-armored when KEYRING_NAME ends in .asc"
+        cp "${src}" "${tmp}"
+    elif grep -q "BEGIN PGP" "${src}"; then
         command -v gpg >/dev/null || die "gpg is required to dearmor ${KEY_KEY}"
         gpg --batch --yes --no-tty --dearmor -o "${tmp}" < "${src}"
     else

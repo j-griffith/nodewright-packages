@@ -18,9 +18,26 @@ day-1 node setup can move to NodeWright.
 | `GetSpireAgentStatus` (partial) | `spire_agent` post-interrupt-check | `spire-agent.env` |
 | (no RPC; done by the agent or by cloud-init) | `kernel_modules`, `sysctl` | `kernel-modules.conf`, `sysctl.conf` |
 
-Every step is driven by its own configmap key and does nothing when the key is
-absent. All steps run on every `config` pass, in the order shown above, so the
-node converges on whatever the configmap currently says.
+It also replaces the site-workflow-engine node runbooks that configure and
+validate a node before it takes work:
+
+| Runbooks | nvke-setup step | Configmap key |
+| --- | --- | --- |
+| `disable-swap`, `validate-swap-off` | `swap` | `swap.conf` |
+| `configure-kata-requirements` (fstab part), `validate-fstab-shm` | `fstab` | `fstab.conf` |
+| `install-chrony` and `gpu-protect-service` (enable part), `validate-chrony`, `validate-gpu-protect-service` | `services` | `services.conf` |
+| `validate-iommu`, `validate-dns`, `validate-ip-config` (cmdline part), `validate-expand-disk`, `validate-lustre-lnet`, `verify-security` | `checks` | `checks.conf` |
+
+Steps run in this order: `apt_repo`, `packages`, `kernel_modules`, `sysctl`,
+`swap`, `fstab`, `services`, `spire_agent`, `checks`. Every step is driven by
+its own configmap key and does nothing when the key is absent. All steps run on
+every `config` pass, so the node converges on whatever the configmap currently
+says.
+
+A step that sets something also verifies it in `config-check`, so "set it if
+it is wrong" is what `config` already does. The `checks` step is different: it
+only asserts things this package cannot set (hardware, the network, services
+someone else owns), and never changes the node.
 
 ## What it cannot do
 
@@ -36,9 +53,9 @@ package re-asserts those settings and owns them afterwards. Use NodeWright's
 | Stage | Behavior |
 | --- | --- |
 | `config` | Runs every step's apply. |
-| `config-check` | Verifies every step's on-disk state and, outside tests, its live state (modules loaded, sysctl values, packages installed). |
+| `config-check` | Verifies every step's on-disk state and, outside tests, its live state (modules loaded, sysctl values, packages installed, swap off, mounts present, services running), then runs `checks.conf`. |
 | `post-interrupt-check` | When `spire-agent.env` is set, waits for `spire-agent` to be active, started after `agent.conf` was last written, and passing `spire-agent healthcheck`. |
-| `uninstall` | Removes the apt source, keyring and pin, and the module and sysctl drop-ins. It leaves installed packages and the SPIRE server address alone. |
+| `uninstall` | Removes the apt source, keyring and pin, and the module and sysctl drop-ins, and restores the fstab entries it replaced or commented out. It leaves installed packages, enabled services and the SPIRE server address alone, and does not turn swap back on until the next boot. |
 
 The package restarts nothing itself. Give `spire-agent.env` a `service`
 config interrupt (below) so `spire-agent` restarts only when its settings
@@ -79,6 +96,62 @@ Options go to `/etc/modprobe.d/nvke-setup.conf`.
 Standard `key = value` lines, written to `/etc/sysctl.d/90-nvke-setup.conf`
 and applied with `sysctl -p`. Use this for the NVKE network baseline. General
 host tuning still belongs in the `tuning` package.
+
+### `swap.conf`
+
+The single value `off`. Runs `swapoff -a` and comments out swap entries in
+`/etc/fstab` with a `#nvke-setup-swap#` marker. Removing the key puts the
+entries back; swap returns on the next boot.
+
+### `fstab.conf`
+
+fstab lines, `device mountpoint type options [dump [pass]]`, with dump and pass
+defaulting to 0:
+
+```text
+none /dev/shm tmpfs defaults,size=768G
+```
+
+The entries are written to a `# BEGIN nvke-setup` / `# END nvke-setup` block at
+the end of `/etc/fstab`, and mounted or remounted. Any other entry for the same
+mountpoint is commented out with a `#nvke-setup-replaced#` marker, and comes
+back when its line is removed from the key. Swap belongs in `swap.conf`.
+
+### `services.conf`
+
+One systemd unit per line, enabled and started with `systemctl enable --now`.
+List a unit here after the `packages` step installs it, for example `chrony`.
+
+### `checks.conf`
+
+One read-only check per line. A failing check fails `config-check`; with
+`runtimeRequired` the node stays tainted and the NodeWright status shows which
+check failed. Prefix a line with `warn` to log the failure without failing.
+
+| Check | Passes when |
+| --- | --- |
+| `iommu` | `/sys/kernel/iommu_groups` has groups. |
+| `cmdline <token>` | The running kernel's `/proc/cmdline` has `<token>`, for example `ipv6.disable=1`. |
+| `dns <name>` | `<name>` resolves (`getent ahosts`). |
+| `service-active <unit>` | The unit is active. |
+| `service-enabled <unit>` | The unit is enabled. |
+| `process <pattern>` | A process matches `<pattern>` (`pgrep -f`). |
+| `vg-full <vg>` | The LVM volume group has no free space left. |
+| `lnet-up <net>` | `lnetctl net show --net <net>` reports the network up. |
+
+```text
+iommu
+cmdline ipv6.disable=1
+dns nvidia.com
+vg-full ubuntu-vg
+warn service-active nessusagent
+warn process honcho
+```
+
+Every check runs and is logged before the step fails, so one pass reports all
+of a node's problems. A check that depends on a reboot (`cmdline`, `iommu`)
+passes once the `tuning` package has set the kernel argument and rebooted: give
+this package a `dependsOn` on `tuning` in the CR.
 
 ### `spire-agent.env`
 
@@ -138,4 +211,7 @@ make test-package PACKAGE=nvke-setup
 
 The container tests set `SKIP_SYSTEM_OPERATIONS`, so they cover the files
 written and the input validation, but not `apt-get`, `modprobe`, `sysctl -p` or
-the SPIRE restart.
+the SPIRE restart. The `services` and `checks` tests replace `systemctl`,
+`vgs`, `lnetctl` and `pgrep` with a shim, and point the checks at seeded copies
+of `/proc/cmdline` and `/sys/kernel/iommu_groups` through `NVKE_PROC_CMDLINE`
+and `NVKE_IOMMU_GROUPS_DIR`.

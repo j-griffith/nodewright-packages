@@ -22,9 +22,10 @@
 
 set -euo pipefail
 
-# Order matters: the repo must exist before packages install from it, and
-# modules must be loaded before sysctls under them (net.bridge.*) exist.
-STEPS=(apt_repo packages kernel_modules sysctl spire_agent)
+# Order matters: the repo must exist before packages install from it,
+# modules must be loaded before sysctls under them (net.bridge.*) exist,
+# services may come from those packages, and checks assert on the result.
+STEPS=(apt_repo packages kernel_modules sysctl swap fstab services spire_agent checks)
 
 run_steps() {
     local action="$1" step
