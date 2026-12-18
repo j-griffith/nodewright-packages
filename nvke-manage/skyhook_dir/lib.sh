@@ -56,8 +56,10 @@ read_kv() {
 }
 
 # config_lines <file>: prints the file without comments or blank lines.
+# The appended newline keeps a final line that has none (a configmap value
+# written with "|-") from being dropped by "while read".
 config_lines() {
-    sed -e 's/#.*$//' -e 's/[[:space:]]*$//' -e '/^[[:space:]]*$/d' "$1"
+    { cat "$1"; echo; } | sed -e 's/#.*$//' -e 's/[[:space:]]*$//' -e '/^[[:space:]]*$/d'
 }
 
 valid_host() {

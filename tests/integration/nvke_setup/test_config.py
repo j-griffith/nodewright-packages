@@ -516,3 +516,24 @@ def test_checks_reject_bad_config(base_image):
             assert_output_contains(result.stdout, message)
         finally:
             runner.cleanup()
+
+
+def test_last_line_without_newline_is_kept(base_image):
+    # A configmap value written with "|-" has no trailing newline.
+    runner = DockerTestRunner(package=PACKAGE, base_image=base_image)
+    configmaps = {
+        "sysctl.conf": "net.ipv4.ip_forward = 1\nvm.max_map_count = 262144",
+        "checks.conf": "dns localhost\nwarn dns does-not-exist.invalid",
+    }
+    try:
+        result = runner.run_script(
+            script="run.sh", script_args=["config"], configmaps=configmaps, skip_system_operations=True
+        )
+        assert_exit_code(result, 0)
+        assert_output_contains(result.stdout, "checks: 2 configured")
+        assert "vm.max_map_count = 262144" in runner.get_file_contents("/etc/sysctl.d/90-nvke-setup.conf")
+        check = exec_in(runner, f"{RUN} config-check", SKIP)
+        assert_exit_code(check, 0)
+        assert_output_contains(check.stdout, "checks: WARN  warn dns does-not-exist.invalid")
+    finally:
+        runner.cleanup()
